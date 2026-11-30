@@ -13,7 +13,13 @@ on:
     branches: [master]
 
 jobs:
+  license:
+    uses: ./.github/workflows/license.yml
+    permissions:
+      contents: read
+
   package:
+    needs: license
     uses: maestra-io/github-actions/.github/workflows/nuget-package-publish.yml@main
     permissions:
       contents: read

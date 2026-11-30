@@ -4,8 +4,7 @@ name: license
 
 on:
   pull_request:
-  push:
-    branches: [master]
+  workflow_call: # release.yml: publish only after this passes
 
 permissions:
   contents: read
