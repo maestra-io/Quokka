@@ -1,0 +1,8 @@
+version: 1
+
+merge:
+  whitelist:
+    labels: ["Merge when ready"]
+    comments: ["Please merge"]
+  method: squash
+  delete_after_merge: true

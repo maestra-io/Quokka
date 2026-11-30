@@ -9,13 +9,18 @@
         <Product>Quokka template engine</Product>
         <Description>String templating library</Description>
         <Copyright>Mindbox 2025</Copyright>
-        <PackageProjectUrl>https://github.com/mindbox-cloud/Quokka</PackageProjectUrl>
-        <RepositoryUrl>https://github.com/mindbox-cloud/Quokka</RepositoryUrl>
+        <PackageProjectUrl>https://github.com/maestra-io/Quokka</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/maestra-io/Quokka</RepositoryUrl>
         <PackageTags>string templating</PackageTags>
         <Authors>Mindbox</Authors>
     </PropertyGroup>
 
     <PropertyGroup>
-        <VersionPrefix>8.12.0</VersionPrefix>
+        <!-- Package 8.12.<BuildNumber>: CI passes BuildNumber = run_number + 2000 (.github/workflows/release.yml).
+             AssemblyVersion stays upstream's 8.12.0.0 so the assembly identity is unchanged. -->
+        <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
+        <VersionPrefix>8.12.$(BuildNumber)</VersionPrefix>
+        <PackageVersion>$(VersionPrefix)$(VersionTag)</PackageVersion>
+        <AssemblyVersion>8.12.0.0</AssemblyVersion>
     </PropertyGroup>
 </Project>

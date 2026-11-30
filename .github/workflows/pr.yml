@@ -1,0 +1,16 @@
+# Pull request build: restore from packages.maestra.io, build, test, pack.
+# Nothing is published.
+name: pr
+
+on: pull_request
+
+jobs:
+  package:
+    uses: maestra-io/github-actions/.github/workflows/nuget-package-publish.yml@main
+    permissions:
+      contents: read
+      id-token: write # nora OIDC token
+    with:
+      solution-file: Engine/Quokka.slnx
+      nuget-source-name: maestra
+      build-number-offset: 2000

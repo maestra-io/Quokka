@@ -1,70 +1,24 @@
+# Build, test, pack and publish Mindbox.Quokka and Mindbox.Quokka.Abstractions to
+# packages.maestra.io with the GitHub OIDC token.
+#
+# Version = 8.12.<BuildNumber> (Engine/Directory.Build.props), BuildNumber =
+# run_number + 2000. The last upstream (nuget.org) release is 8.12.0 and upstream
+# patch numbers stay in single digits, so 2000 keeps our versions (8.12.2001 and up) above it and
+# clear of upstream's. nora answers 409 to an existing id+version: renaming this
+# file restarts run_number, raise the offset then.
 name: release
 
-on: 
-    push:
-        branches:
-            - master
+on:
+  push:
+    branches: [master]
 
 jobs:
-
-  build:
-
-    runs-on: ubuntu-latest
+  package:
+    uses: maestra-io/github-actions/.github/workflows/nuget-package-publish.yml@main
     permissions:
       contents: read
-      id-token: write # dotnet-nora: the SDKs from packages.maestra.io
-
-    steps:
-    - name: Dump GitHub context
-      env:
-        GITHUB_CONTEXT: ${{ toJson(github) }}
-      run: echo "$GITHUB_CONTEXT"
-
-    - name: Checkout
-      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-    # kt3k/license_checker v1.0.6 (deno license_checker 3.1.2) inline: its Docker image
-    # pulled ubuntu and deno from outside nora (packages.maestra.io, issues-maestra#1649).
-    # Same rule: every file matching a .licenserc.json glob (minus "ignore") carries every
-    # line in its first 8 KB; any miss fails the step.
-    - name: Check License Lines
-      shell: python3 {0}
-      run: |
-        import json, pathlib, sys
-
-        cfgs = json.load(open(".licenserc.json"))
-        ok = True
-        for cfg in cfgs if isinstance(cfgs, list) else [cfgs]:
-            cfg = dict(cfg)
-            ignore = cfg.pop("ignore", [])
-            for pattern, lines in cfg.items():
-                lines = [lines] if isinstance(lines, str) else lines
-                for f in sorted(pathlib.Path().glob(pattern)):
-                    if not f.is_file() or any(p in str(f) for p in ignore):
-                        continue
-                    if all(line.encode() in f.read_bytes()[:8192] for line in lines):
-                        print(f, "... ok")
-                    else:
-                        print(f, "missing copyright!")
-                        ok = False
-        sys.exit(0 if ok else 1)
-      
-    - name: Setup .NET 9.0
-      uses: maestra-io/github-actions/dotnet-nora@8b2f81257acdc1ed62f91c51139b527f2966aa7f # v1.99.1
-      with:
-        dotnet-version: |
-          7
-          8
-          9
-
-    - name: Build
-      run: dotnet build Engine/Quokka.slnx --configuration Release
-      
-    - name: Test
-      run: dotnet test Engine/Quokka.slnx --no-build --configuration Release
-      
-    - name: Pack
-      run: dotnet pack Engine/Quokka.slnx -c Release
-
-    - name: Publish
-      run: dotnet nuget push **/*.nupkg -k ${{secrets.MINDBOX_NUGET_AUTH_TOKEN}} -s https://www.nuget.org/api/v2/package
+      id-token: write # nora OIDC token (restore + push)
+    with:
+      solution-file: Engine/Quokka.slnx
+      nuget-source-name: maestra
+      build-number-offset: 2000

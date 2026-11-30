@@ -1,0 +1,40 @@
+# Upstream's license-header check, unchanged: every file matching a .licenserc.json
+# glob (minus "ignore") carries every listed line in its first 8 KB.
+name: license
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  license:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Check License Lines
+        shell: python3 {0}
+        run: |
+          import json, pathlib, sys
+
+          cfgs = json.load(open(".licenserc.json"))
+          ok = True
+          for cfg in cfgs if isinstance(cfgs, list) else [cfgs]:
+              cfg = dict(cfg)
+              ignore = cfg.pop("ignore", [])
+              for pattern, lines in cfg.items():
+                  lines = [lines] if isinstance(lines, str) else lines
+                  for f in sorted(pathlib.Path().glob(pattern)):
+                      if not f.is_file() or any(p in str(f) for p in ignore):
+                          continue
+                      if all(line.encode() in f.read_bytes()[:8192] for line in lines):
+                          print(f, "... ok")
+                      else:
+                          print(f, "missing copyright!")
+                          ok = False
+          sys.exit(0 if ok else 1)
