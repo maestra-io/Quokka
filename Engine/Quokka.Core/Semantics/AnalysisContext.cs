@@ -13,23 +13,53 @@
 // // limitations under the License.
 
 using System;
+using System.Collections.Generic;
 
 namespace Mindbox.Quokka
 {
 	internal class AnalysisContext
 	{
+		private readonly HashSet<string> nonIdempotentMethodNames;
+
 		public CompilationVariableScope VariableScope { get; }
 		public FunctionRegistry Functions { get; }
 		public ISemanticErrorListener ErrorListener { get; }
+		public bool WidenAssignedValueTypes { get; }
 
 		public AnalysisContext(
 			CompilationVariableScope variableScope,
 			FunctionRegistry functions,
-			ISemanticErrorListener errorListener)
+			ISemanticErrorListener errorListener,
+			IEnumerable<string> nonIdempotentMethodNames = null,
+			bool widenAssignedValueTypes = false)
+			: this(
+				variableScope,
+				functions,
+				errorListener,
+				new HashSet<string>(
+					nonIdempotentMethodNames ?? Array.Empty<string>(),
+					StringComparer.OrdinalIgnoreCase),
+				widenAssignedValueTypes)
+		{
+		}
+
+		private AnalysisContext(
+			CompilationVariableScope variableScope,
+			FunctionRegistry functions,
+			ISemanticErrorListener errorListener,
+			HashSet<string> nonIdempotentMethodNames,
+			bool widenAssignedValueTypes)
 		{
 			VariableScope = variableScope;
 			Functions = functions;
 			ErrorListener = errorListener;
+			WidenAssignedValueTypes = widenAssignedValueTypes;
+			this.nonIdempotentMethodNames = nonIdempotentMethodNames;
+		}
+
+		public bool IsMethodNonIdempotent(string methodName)
+		{
+			return nonIdempotentMethodNames.Contains(methodName);
 		}
 
 		public AnalysisContext CreateNestedScopeContext()
@@ -37,7 +67,9 @@ namespace Mindbox.Quokka
 			return new AnalysisContext(
 				VariableScope.CreateChildScope(),
 				Functions,
-				ErrorListener);
+				ErrorListener,
+				nonIdempotentMethodNames,
+				WidenAssignedValueTypes);
 		}
 	}
 }
