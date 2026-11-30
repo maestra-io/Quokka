@@ -19,6 +19,8 @@ using System.Linq;
 using System.Text;
 
 using Antlr4.Runtime;
+using Antlr4.Runtime.Atn;
+using Antlr4.Runtime.Misc;
 
 using Mindbox.Quokka.Abstractions;
 using Mindbox.Quokka.Generated;
@@ -44,7 +46,9 @@ namespace Mindbox.Quokka
 			FunctionRegistry functionRegistry,
 			bool throwIfErrorsEncountered = true,
 			Func<VisitingContext, IQuokkaVisitor<StaticBlock>> staticBlockVisitorCreator = null,
-			IEnumerable<SemanticErrorSubListenerBase> semanticErrorSubListeners = null)
+			IEnumerable<SemanticErrorSubListenerBase> semanticErrorSubListeners = null,
+			IEnumerable<string> nonIdempotentMethodNames = null,
+			bool widenAssignedValueTypes = false)
 		{
 			ArgumentNullException.ThrowIfNull(templateText);
 			ArgumentNullException.ThrowIfNull(functionRegistry);
@@ -75,16 +79,18 @@ namespace Mindbox.Quokka
 
 					IsConstant = compiledTemplateTree.IsConstant;
 
-					var analysisContext = new AnalysisContext
-						(new CompilationVariableScope(),
+					var analysisContext = new AnalysisContext(
+						new CompilationVariableScope(),
 						functionRegistry,
-						semanticErrorListener);
+						semanticErrorListener,
+						nonIdempotentMethodNames,
+						widenAssignedValueTypes);
 
 					compiledTemplateTree.PerformSemanticAnalysis(analysisContext);
 					analysisContext.VariableScope.Compile(analysisContext);
 					requiredModelDefinition = ValueUsageSummary.ConvertCollectionToModelDefinition(
 						analysisContext.VariableScope.Variables,
-						semanticErrorListener);
+						analysisContext);
 				}
 
 				Errors =
@@ -199,6 +205,8 @@ namespace Mindbox.Quokka
 			compiledTemplateTree.CompileGrammarSpecificData(context);
 		}
 
+		internal static Action<string, string> SllParseTreeVerifier;
+
 		private QuokkaParser.TemplateContext ParseTemplateText(string templateText, SyntaxErrorListener syntaxErrorListener)
 		{
 			var inputStream = new CodePointCharStream(templateText);
@@ -206,9 +214,36 @@ namespace Mindbox.Quokka
 
 			var parser = new QuokkaParser(commonTokenStream);
 			parser.RemoveErrorListeners();
+
+			if (TryParseWithSll(parser, out var sllParseTree))
+			{
+				SllParseTreeVerifier?.Invoke(templateText, sllParseTree.ToStringTree(parser));
+				return sllParseTree;
+			}
+
+			commonTokenStream.Seek(0);
+			parser.Reset();
+			parser.ErrorHandler = new DefaultErrorStrategy();
+			parser.Interpreter.PredictionMode = PredictionMode.LL;
 			parser.AddErrorListener(syntaxErrorListener);
 
 			return parser.template();
+		}
+
+		private static bool TryParseWithSll(QuokkaParser parser, out QuokkaParser.TemplateContext parseTree)
+		{
+			parser.Interpreter.PredictionMode = PredictionMode.SLL;
+			parser.ErrorHandler = new BailErrorStrategy();
+			try
+			{
+				parseTree = parser.template();
+				return true;
+			}
+			catch (ParseCanceledException)
+			{
+				parseTree = null;
+				return false;
+			}
 		}
 
 		internal static IEnumerable<TemplateFunction> GetStandardFunctions()
@@ -217,6 +252,8 @@ namespace Mindbox.Quokka
 			yield return new ToLowerTemplateFunction();
 			yield return new ReplaceIfEmptyTemplateFunction();
 			yield return new FormatDecimalTemplateFunction();
+			yield return new FormatMoneyTemplateFunction();
+			yield return new FormatMoneyWithDisplayModeTemplateFunction();
 			yield return new FormatDateTimeTemplateFunction();
 			yield return new FormatTimeTemplateFunction();
 			yield return new IfTemplateFunction();
@@ -246,6 +283,8 @@ namespace Mindbox.Quokka
 			yield return new FormsTemplateFunction();
 			yield return new TruncateTemplateFunction();
 			yield return new ToUnixTimeStampTemplateFunction();
+			yield return new FailTemplateFunction();
+			yield return new ContainsTemplateFunction();
 		}
 
 		public void Accept(ITemplateVisitor treeVisitor)
